@@ -14,9 +14,12 @@ Built against DBeaver CE 26.2.2 (Java 21+).
 ./gradlew installPlugin    # copies the jar into DBeaver's dropins/ folder
 ```
 
-Restart DBeaver after installing. The build compiles against the jars of your local DBeaver install
-(default `/Applications/DBeaver.app/Contents/Eclipse`). Point it elsewhere with
-`-PdbeaverHome=/path/to/dbeaver` (the directory that contains `plugins/`).
+Restart DBeaver after installing. The build compiles against the jars of your local DBeaver install,
+looked up in the usual places for your OS (macOS: `/Applications/DBeaver.app/Contents/Eclipse`; Linux:
+`/usr/share/dbeaver-ce`, `/opt/dbeaver`, snap or flatpak; Windows: `%ProgramFiles%\DBeaver`). Point it
+elsewhere with `-PdbeaverHome=/path/to/dbeaver` or the `DBEAVER_HOME` environment variable (the directory
+that contains `plugins/`). On Linux a system-wide install is usually root-owned, so `installPlugin` may need
+`sudo`; snap and flatpak installs are read-only, so you can build against them but can't install into them.
 
 If DBeaver doesn't pick the plugin up, start it once with `-clean` (add it to the top of `dbeaver.ini`, then remove it).
 

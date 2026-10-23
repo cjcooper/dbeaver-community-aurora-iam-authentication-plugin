@@ -8,10 +8,44 @@ version = "1.0.0"
 val bundleSymbolicName = "com.itproblems.dbeaver.aurora.iam"
 
 // The plugin compiles against the jars of a local DBeaver install, so no DBeaver artifacts need publishing anywhere.
-// Override with -PdbeaverHome=/path/to/dbeaver (the directory that contains "plugins/").
+// Override with -PdbeaverHome=/path/to/dbeaver or DBEAVER_HOME (the directory that contains "plugins/");
+// otherwise the usual install locations for the current OS are tried in order.
+val dbeaverHomeCandidates: List<String> = run {
+    val os = System.getProperty("os.name").lowercase()
+    when {
+        os.contains("mac") -> listOf(
+            "/Applications/DBeaver.app/Contents/Eclipse",
+            "${System.getProperty("user.home")}/Applications/DBeaver.app/Contents/Eclipse",
+        )
+        os.contains("win") -> listOf(
+            "${System.getenv("ProgramFiles") ?: "C:\\Program Files"}\\DBeaver",
+            "${System.getenv("LOCALAPPDATA") ?: ""}\\DBeaver",
+        )
+        else -> listOf(
+            "/usr/share/dbeaver-ce",
+            "/opt/dbeaver",
+            "/opt/dbeaver-ce",
+            "/snap/dbeaver-ce/current/usr/share/dbeaver-ce",
+            "/var/lib/flatpak/app/io.dbeaver.DBeaverCommunity/current/active/files/dbeaver",
+        )
+    }
+}
 val dbeaverHome: String = providers.gradleProperty("dbeaverHome")
-    .getOrElse("/Applications/DBeaver.app/Contents/Eclipse")
+    .orElse(providers.environmentVariable("DBEAVER_HOME"))
+    .getOrElse(dbeaverHomeCandidates.firstOrNull { file("$it/plugins").isDirectory } ?: dbeaverHomeCandidates.first())
 val dbeaverPlugins = file("$dbeaverHome/plugins")
+
+// Without this, a wrong path yields an empty classpath and dozens of misleading compile errors.
+tasks.withType<JavaCompile>().configureEach {
+    doFirst {
+        if (fileTree(dbeaverPlugins) { include("org.jkiss.dbeaver.model_*.jar") }.isEmpty) {
+            throw GradleException(
+                "DBeaver jars not found in $dbeaverPlugins. Set -PdbeaverHome=/path/to/dbeaver or DBEAVER_HOME " +
+                    "to the directory that contains plugins/ (tried: ${dbeaverHomeCandidates.joinToString()})."
+            )
+        }
+    }
+}
 
 java {
     toolchain {
